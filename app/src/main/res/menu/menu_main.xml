@@ -70,6 +70,10 @@
 			</group>
 		</menu>
 	</item>
+	<item
+		android:id="@+id/action_ultrasonic"
+		android:checkable="true"
+		android:title="@string/ultrasonic" />
 	<item android:title="@string/night_mode">
 		<menu>
 			<item

@@ -20,6 +20,7 @@
     <string name="source_camcorder">摄像机</string>
     <string name="source_voice_recognition">语音识别</string>
     <string name="source_unprocessed">未处理音频</string>
+    <string name="ultrasonic">超声波</string>
     <string name="night_mode">夜间模式</string>
     <string name="enable">启用</string>
     <string name="disable">停用</string>

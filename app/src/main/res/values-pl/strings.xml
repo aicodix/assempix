@@ -13,6 +13,7 @@
 	<string name="source_camcorder">Kamera</string>
 	<string name="source_voice_recognition">Rozpoznawanie mowy</string>
 	<string name="source_unprocessed">Nieprzetworzone</string>
+	<string name="ultrasonic">Ultradźwięki</string>
 	<string name="night_mode">Tryb nocny</string>
 	<string name="enable">Włącz</string>
 	<string name="disable">Wyłącz</string>

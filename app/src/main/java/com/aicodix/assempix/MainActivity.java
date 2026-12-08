@@ -74,6 +74,7 @@ public class MainActivity extends AppCompatActivity {
 	private int sampleRate;
 	private int channelSelect;
 	private int audioSource;
+	private boolean ultrasonicEnabled;
 	private int bitFlips;
 	private int colorTint;
 	private int currentBlockCount;
@@ -110,6 +111,8 @@ public class MainActivity extends AppCompatActivity {
 	private native int fetchDecoder(byte[] payload);
 
 	private native boolean createDecoder(int sampleRate);
+
+	private native void ultrasonicDecoder(boolean enabled);
 
 	private native void destroyDecoder();
 
@@ -448,6 +451,7 @@ public class MainActivity extends AppCompatActivity {
 			AudioRecord testAudioRecord = new AudioRecord(audioSource, sampleRate, channelConfig, audioFormat, bufferSize);
 			if (testAudioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
 				if (createDecoder(sampleRate)) {
+					ultrasonicDecoder(ultrasonicEnabled);
 					audioRecord = testAudioRecord;
 					audioBuffer = new short[extendedLength * channelCount];
 					audioRecord.setRecordPositionUpdateListener(audioListener);
@@ -531,6 +535,7 @@ public class MainActivity extends AppCompatActivity {
 		state.putInt("sampleRate", sampleRate);
 		state.putInt("channelSelect", channelSelect);
 		state.putInt("audioSource", audioSource);
+		state.putBoolean("ultrasonicEnabled", ultrasonicEnabled);
 		super.onSaveInstanceState(state);
 	}
 
@@ -541,6 +546,7 @@ public class MainActivity extends AppCompatActivity {
 		edit.putInt("sampleRate", sampleRate);
 		edit.putInt("channelSelect", channelSelect);
 		edit.putInt("audioSource", audioSource);
+		edit.putBoolean("ultrasonicEnabled", ultrasonicEnabled);
 		edit.apply();
 	}
 
@@ -555,11 +561,13 @@ public class MainActivity extends AppCompatActivity {
 			sampleRate = pref.getInt("sampleRate", defaultSampleRate);
 			channelSelect = pref.getInt("channelSelect", defaultChannelSelect);
 			audioSource = pref.getInt("audioSource", defaultAudioSource);
+			ultrasonicEnabled = pref.getBoolean("ultrasonicEnabled", false);
 		} else {
 			AppCompatDelegate.setDefaultNightMode(state.getInt("nightMode", AppCompatDelegate.getDefaultNightMode()));
 			sampleRate = state.getInt("sampleRate", defaultSampleRate);
 			channelSelect = state.getInt("channelSelect", defaultChannelSelect);
 			audioSource = state.getInt("audioSource", defaultAudioSource);
+			ultrasonicEnabled = state.getBoolean("ultrasonicEnabled", false);
 		}
 		super.onCreate(state);
 		EdgeToEdge.enable(this);
@@ -673,6 +681,7 @@ public class MainActivity extends AppCompatActivity {
 		updateSampleRateMenu();
 		updateChannelSelectMenu();
 		updateAudioSourceMenu();
+		menu.findItem(R.id.action_ultrasonic).setChecked(ultrasonicEnabled);
 		return true;
 	}
 
@@ -741,6 +750,12 @@ public class MainActivity extends AppCompatActivity {
 				return true;
 			}
 			return false;
+		}
+		if (id == R.id.action_ultrasonic) {
+			ultrasonicEnabled = !ultrasonicEnabled;
+			item.setChecked(ultrasonicEnabled);
+			ultrasonicDecoder(ultrasonicEnabled);
+			return true;
 		}
 		if (id == R.id.action_enable_night_mode) {
 			AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);

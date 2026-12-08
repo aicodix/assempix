@@ -19,6 +19,7 @@
 	<string name="source_camcorder">Camcorder</string>
 	<string name="source_voice_recognition">Voice Recognition</string>
 	<string name="source_unprocessed">Unprocessed</string>
+	<string name="ultrasonic">Ultrasonic</string>
 	<string name="night_mode">Night Mode</string>
 	<string name="enable">Enable</string>
 	<string name="disable">Disable</string>

@@ -50,6 +50,8 @@ struct Interface {
 
 	virtual int rate() = 0;
 
+	virtual void ultrasonic(bool) = 0;
+
 	virtual ~Interface() = default;
 };
 
@@ -414,10 +416,19 @@ public:
 			0b110101001, 0b000011111, 0b110000111, 0b110110001});
 		block_dc.samples(filter_length);
 		osc.omega(-2000, RATE);
+		ultrasonic(false);
 	}
 
 	int rate() final {
 		return RATE;
+	}
+
+	// without ultrasonic, only search the carriers Shredpix offers, up to 3000 Hz, with a margin
+	void ultrasonic(bool enabled) final {
+		if (enabled)
+			sync.carrier_range(-Const::Pi(), Const::Pi());
+		else
+			sync.carrier_range(-3500 * Const::TwoPi() / RATE, 3500 * Const::TwoPi() / RATE);
 	}
 
 	void cached(float *cfo, int32_t *mode, int8_t *call) final {
