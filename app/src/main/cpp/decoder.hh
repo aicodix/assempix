@@ -69,9 +69,9 @@ class Decoder : public Interface {
 	static const int dB_min = -96, dB_max = 0;
 	static const int carrier_count_max = 512;
 	static const int data_bits = 43040;
-	static const int cor_seq_len = 127;
-	static const int cor_seq_off = 1 - cor_seq_len;
-	static const int cor_seq_poly = 0b10001001;
+	static const int sync_seq_len = 127;
+	static const int sync_seq_off = 1 - sync_seq_len;
+	static const int sync_seq_poly = 0b10001001;
 	static const int pre_seq_len = 255;
 	static const int pre_seq_off = -pre_seq_len / 2;
 	static const int pre_seq_poly = 0b100101011;
@@ -79,7 +79,7 @@ class Decoder : public Interface {
 	static const int search_position = extended_length;
 	static const int mod_bits_max = 3;
 	DSP::FastFourierTransform<symbol_length, cmplx, -1> fwd;
-	FrequencySync<float, cmplx, search_position, symbol_length / 2, guard_length> correlator;
+	FrequencySync<float, cmplx, search_position, symbol_length / 2, guard_length> sync;
 	DSP::BlockDC<float, float> block_dc;
 	DSP::Hilbert<cmplx, filter_length> hilbert;
 	DSP::BipBuffer<cmplx, buffer_length> buffer;
@@ -155,12 +155,12 @@ class Decoder : public Interface {
 		return cons;
 	}
 
-	const cmplx *corSeq() {
-		CODE::MLS seq(cor_seq_poly);
+	const cmplx *syncSeq() {
+		CODE::MLS seq(sync_seq_poly);
 		for (int i = 0; i < symbol_length / 2; ++i)
 			freq[i] = 0;
-		for (int i = 0; i < cor_seq_len; ++i)
-			freq[(i + cor_seq_off / 2 + symbol_length / 2) % (symbol_length / 2)] = nrz(seq());
+		for (int i = 0; i < sync_seq_len; ++i)
+			freq[(i + sync_seq_off / 2 + symbol_length / 2) % (symbol_length / 2)] = nrz(seq());
 		return freq;
 	}
 
@@ -323,9 +323,9 @@ class Decoder : public Interface {
 
 	int preamble(const cmplx *buf) {
 		DSP::Phasor<cmplx> nco;
-		nco.omega(-correlator.cfo_rad);
+		nco.omega(-sync.cfo_rad);
 		for (int i = 0; i < symbol_length; ++i)
-			temp[i] = buf[correlator.symbol_pos + extended_length + i] * nco();
+			temp[i] = buf[sync.symbol_pos + extended_length + i] * nco();
 		fwd(freq, temp);
 		CODE::MLS seq(pre_seq_poly);
 		for (int i = 0; i < pre_seq_len; ++i)
@@ -404,7 +404,7 @@ class Decoder : public Interface {
 	}
 
 public:
-	Decoder() : correlator(corSeq()), crc(0xA8F4), lowpass(1, symbol_length), window(&hann, &lowpass) {
+	Decoder() : sync(syncSeq()), crc(0xA8F4), lowpass(1, symbol_length), window(&hann, &lowpass) {
 		CODE::BoseChaudhuriHocquenghemGenerator<255, 71>::matrix(generator, true, {
 			0b100011101, 0b101110111, 0b111110011, 0b101101001,
 			0b110111101, 0b111100111, 0b100101011, 0b111010111,
@@ -421,7 +421,7 @@ public:
 	}
 
 	void cached(float *cfo, int32_t *mode, int8_t *call) final {
-		*cfo = correlator.cfo_rad * (RATE / Const::TwoPi());
+		*cfo = sync.cfo_rad * (RATE / Const::TwoPi());
 		*mode = cached_mode;
 		base37(call, cached_call, 9);
 	}
@@ -440,11 +440,11 @@ public:
 		const cmplx *buf;
 		for (int i = 0; i < extended_length; ++i) {
 			buf = next_sample(audio_buffer, channel_select, i);
-			if (correlator(buf)) {
+			if (sync(buf)) {
 				status = preamble(buf);
 				if (status == STATUS_OKAY) {
-					osc.omega(-correlator.cfo_rad);
-					symbol_position = correlator.symbol_pos + extended_length + i;
+					osc.omega(-sync.cfo_rad);
+					symbol_position = sync.symbol_pos + extended_length + i;
 					prepare();
 					status = STATUS_SYNC;
 				}
