@@ -12,7 +12,7 @@ Copyright 2021 Ahmet Inan <inan@aicodix.de>
 
 namespace DSP { using std::abs; using std::min; using std::cos; using std::sin; }
 
-#include "schmidl_cox.hh"
+#include "frequency_sync.hh"
 #include "bip_buffer.hh"
 #include "theil_sen.hh"
 #include "xorshift.hh"
@@ -79,7 +79,7 @@ class Decoder : public Interface {
 	static const int search_position = extended_length;
 	static const int mod_bits_max = 3;
 	DSP::FastFourierTransform<symbol_length, cmplx, -1> fwd;
-	SchmidlCox<float, cmplx, search_position, symbol_length / 2, guard_length> correlator;
+	FrequencySync<float, cmplx, search_position, symbol_length / 2, guard_length> correlator;
 	DSP::BlockDC<float, float> block_dc;
 	DSP::Hilbert<cmplx, filter_length> hilbert;
 	DSP::BipBuffer<cmplx, buffer_length> buffer;
