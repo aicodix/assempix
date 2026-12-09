@@ -110,6 +110,8 @@ class Decoder : public Interface {
 	int operation_mode = 0;
 	uint64_t cached_call = 0;
 	uint64_t call_sign = 0;
+	bool ultrasonic_enabled = false;
+	bool analytic_input = false;
 
 	static uint32_t argb(float a, float r, float g, float b) {
 		a = std::clamp<float>(a, 0, 1);
@@ -423,12 +425,18 @@ public:
 		return RATE;
 	}
 
-	// without ultrasonic, only search the carriers Shredpix offers, up to 3000 Hz, with a margin
+	// Shredpix offers carriers from 800 Hz, up to 3000 Hz without ultrasonic, so search them with a margin
+	// of 500 Hz. Only analytic input can have carriers below zero, the Hilbert transform removes them from
+	// real input
+	void search_range() {
+		float highest = ultrasonic_enabled ? Const::Pi() : 3500 * Const::TwoPi() / RATE;
+		float lowest = analytic_input ? -highest : 300 * Const::TwoPi() / RATE;
+		sync.carrier_range(lowest, highest);
+	}
+
 	void ultrasonic(bool enabled) final {
-		if (enabled)
-			sync.carrier_range(-Const::Pi(), Const::Pi());
-		else
-			sync.carrier_range(-3500 * Const::TwoPi() / RATE, 3500 * Const::TwoPi() / RATE);
+		ultrasonic_enabled = enabled;
+		search_range();
 	}
 
 	void cached(float *cfo, int32_t *mode, int8_t *call) final {
@@ -446,6 +454,10 @@ public:
 	}
 
 	int process(uint32_t *spectrum_pixels, uint32_t *spectrogram_pixels, uint32_t *constellation_pixels, uint32_t *peak_meter_pixels, const int16_t *audio_buffer, int channel_select, int color_tint) final {
+		if (analytic_input != (channel_select == 4)) {
+			analytic_input = channel_select == 4;
+			search_range();
+		}
 		update_peak_meter(peak_meter_pixels, audio_buffer, channel_select);
 		int status = STATUS_OKAY;
 		const cmplx *buf;
