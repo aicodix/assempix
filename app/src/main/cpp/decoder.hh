@@ -106,6 +106,9 @@ class Decoder : public Interface {
 	int carrier_offset = 0;
 	int mod_bits = 0;
 	int symbol_position = search_position + 2 * extended_length;
+	int timing_shift = 0;
+	float timing_error = 0;
+	float timing_drift = 0;
 	int cached_mode = 0;
 	int operation_mode = 0;
 	uint64_t cached_call = 0;
@@ -289,7 +292,15 @@ class Decoder : public Interface {
 		}
 	}
 
+	// the timing drifts by the SFO, which turns the phase of the tones by a slope, and the window may
+	// have moved by whole samples since the last symbol, which turns them by the CFO too. Take off what
+	// is predicted, as the phase against the nearest constellation points wraps at larger slopes, and
+	// the Theil-Sen estimator then gets it wrong. What is left of the slope corrects the prediction, and
+	// the window moves whenever it is half a sample off
 	void compensate() {
+		float predicted = timing_drift - timing_shift;
+		for (int i = 0; i < carrier_count; ++i)
+			cons[i] *= DSP::polar<float>(1, (i + carrier_offset) * predicted * Const::TwoPi() / symbol_length - timing_shift * sync.cfo_rad);
 		int count = 0;
 		for (int i = 0; i < carrier_count; ++i) {
 			cmplx con = cons[i];
@@ -304,6 +315,26 @@ class Decoder : public Interface {
 		tse.compute(index, phase, count);
 		for (int i = 0; i < carrier_count; ++i)
 			cons[i] *= DSP::polar<float>(1, -tse(i + carrier_offset));
+		float residual = - tse.slope() * symbol_length / Const::TwoPi();
+		timing_error += predicted + residual;
+		timing_drift += 0.25f * residual;
+		timing_shift = std::nearbyint(timing_error + timing_drift);
+		symbol_position += timing_shift;
+	}
+
+	void demodulate(const cmplx *buf) {
+		for (int i = 0; i < extended_length; ++i)
+			temp[i] = buf[symbol_position + i] * osc();
+		fwd(freq, temp);
+		for (int i = 0; i < carrier_count; ++i)
+			cons[i] = demod_or_erase(freq[bin(i + carrier_offset)], prev[i]);
+		compensate();
+		demap();
+		++symbol_number;
+		for (int i = 0; i < carrier_count; ++i)
+			prev[i] = freq[bin(i + carrier_offset)];
+		for (int i = 0; i < symbol_length; ++i)
+			freq[i] /= symbol_length;
 	}
 
 	float precision() {
@@ -469,13 +500,16 @@ public:
 					osc.omega(-sync.cfo_rad);
 					symbol_position = sync.symbol_pos + extended_length + i;
 					prepare();
+					timing_shift = 0;
+					timing_error = 0;
+					timing_drift = 0;
 					status = STATUS_SYNC;
 				}
 			}
 		}
-		for (int i = 0; i < extended_length; ++i)
-			temp[i] = buf[symbol_position + i] * osc();
 		if (status == STATUS_SYNC) {
+			for (int i = 0; i < extended_length; ++i)
+				temp[i] = buf[symbol_position + i] * osc();
 			update_oscilloscope(constellation_pixels, color_tint);
 			fwd(freq, temp);
 			for (int i = 0; i < carrier_count; ++i)
@@ -483,19 +517,25 @@ public:
 			for (int i = 0; i < symbol_length; ++i)
 				freq[i] /= symbol_length;
 		} else if (symbol_number < symbol_count) {
-			fwd(freq, temp);
-			for (int i = 0; i < carrier_count; ++i)
-				cons[i] = demod_or_erase(freq[bin(i + carrier_offset)], prev[i]);
-			compensate();
-			demap();
-			update_constellation(constellation_pixels, color_tint);
-			if (++symbol_number == symbol_count)
-				status = STATUS_DONE;
-			for (int i = 0; i < carrier_count; ++i)
-				prev[i] = freq[bin(i + carrier_offset)];
-			for (int i = 0; i < symbol_length; ++i)
-				freq[i] /= symbol_length;
+			// the window drifted past the newest samples: the symbol is not complete yet, so wait for it
+			if (symbol_position > buffer_length - extended_length) {
+				symbol_position -= extended_length;
+			} else {
+				demodulate(buf);
+				// the window drifted before the oldest samples: the next symbol is already complete
+				if (symbol_position < 0 && symbol_number < symbol_count) {
+					symbol_position += extended_length;
+					demodulate(buf);
+				}
+				update_constellation(constellation_pixels, color_tint);
+				if (symbol_number == symbol_count)
+					status = STATUS_DONE;
+			}
 		} else {
+			if (symbol_position < 0 || symbol_position > buffer_length - extended_length)
+				symbol_position = search_position + 2 * extended_length;
+			for (int i = 0; i < extended_length; ++i)
+				temp[i] = buf[symbol_position + i] * osc();
 			update_oscilloscope(constellation_pixels, color_tint);
 			for (int i = 0; i < symbol_length; ++i)
 				temp[i] *= window[i];
