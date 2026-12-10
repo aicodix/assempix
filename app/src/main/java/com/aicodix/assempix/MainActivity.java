@@ -632,6 +632,13 @@ public class MainActivity extends AppCompatActivity {
 		}
 	}
 
+	private void updateUltrasonicMenu() {
+		if (ultrasonicEnabled)
+			menu.findItem(R.id.action_enable_ultrasonic).setChecked(true);
+		else
+			menu.findItem(R.id.action_disable_ultrasonic).setChecked(true);
+	}
+
 	private void updateChannelSelectMenu() {
 		switch (channelSelect) {
 			case 0:
@@ -681,6 +688,7 @@ public class MainActivity extends AppCompatActivity {
 		updateSampleRateMenu();
 		updateChannelSelectMenu();
 		updateAudioSourceMenu();
+		updateUltrasonicMenu();
 		return true;
 	}
 
@@ -753,11 +761,13 @@ public class MainActivity extends AppCompatActivity {
 		if (id == R.id.action_enable_ultrasonic) {
 			ultrasonicEnabled = true;
 			ultrasonicDecoder(true);
+			updateUltrasonicMenu();
 			return true;
 		}
 		if (id == R.id.action_disable_ultrasonic) {
 			ultrasonicEnabled = false;
 			ultrasonicDecoder(false);
+			updateUltrasonicMenu();
 			return true;
 		}
 		if (id == R.id.action_enable_night_mode) {

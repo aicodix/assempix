@@ -72,12 +72,14 @@
 	</item>
 	<item android:title="@string/ultrasonic">
 		<menu>
-			<item
-				android:id="@+id/action_enable_ultrasonic"
-				android:title="@string/enable" />
-			<item
-				android:id="@+id/action_disable_ultrasonic"
-				android:title="@string/disable" />
+			<group android:checkableBehavior="single">
+				<item
+					android:id="@+id/action_enable_ultrasonic"
+					android:title="@string/enable" />
+				<item
+					android:id="@+id/action_disable_ultrasonic"
+					android:title="@string/disable" />
+			</group>
 		</menu>
 	</item>
 	<item android:title="@string/night_mode">
