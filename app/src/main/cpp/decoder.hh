@@ -294,10 +294,15 @@ class Decoder : public Interface {
 		float predicted = timing_drift - timing_shift;
 		for (int i = 0; i < carrier_count; ++i)
 			cons[i] *= DSP::polar<float>(1, (i + carrier_offset) * predicted * Const::TwoPi() / symbol_length - timing_shift * sync.cfo_rad);
+		// the magnitude of the product is the power of the tone, and the phase of a weak one is mostly noise,
+		// which pulls the timing off under SFO, so only the stronger half of the tones goes into the estimate
+		for (int i = 0; i < carrier_count; ++i)
+			index[i] = norm(cons[i]);
+		float limit = DSP::quick_select(index, carrier_count / 2, carrier_count);
 		int count = 0;
 		for (int i = 0; i < carrier_count; ++i) {
 			cmplx con = cons[i];
-			if (con.real() != 0 && con.imag() != 0) {
+			if (norm(con) > limit) {
 				code_type tmp[mod_bits_max];
 				mod_hard(tmp, con);
 				index[count] = i + carrier_offset;
