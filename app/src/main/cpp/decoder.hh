@@ -60,7 +60,7 @@ template<int RATE>
 class Decoder : public Interface {
 	typedef DSP::Complex<float> cmplx;
 	typedef DSP::Const<float> Const;
-	typedef float code_type;
+	typedef int16_t code_type;
 	static const int spectrum_width = 640, spectrum_height = 64;
 	static const int spectrogram_width = 640, spectrogram_height = 64;
 	static const int constellation_width = 64, constellation_height = 64;
@@ -362,10 +362,12 @@ class Decoder : public Interface {
 		return sp / np;
 	}
 
+	// more resolution after rounding, which int16_t holds without clipping even the strong tones on
+	// fading channels, quantize() caps the slope
 	void demap() {
 		float prec = precision();
 		for (int i = 0; i < carrier_count; ++i)
-			mod_soft(code + mod_bits * (symbol_number * carrier_count + i), cons[i], prec * weight[i]);
+			mod_soft(code + mod_bits * (symbol_number * carrier_count + i), cons[i], 300 * prec * weight[i]);
 	}
 
 	int preamble(const cmplx *buf) {

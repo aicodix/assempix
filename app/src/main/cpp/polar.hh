@@ -21,11 +21,7 @@ Copyright 2021 Ahmet Inan <inan@aicodix.de>
 
 template<typename code_type>
 class Polar {
-#ifdef __AVX2__
-	typedef SIMD<code_type, 32 / sizeof(code_type)> mesg_type;
-#else
-	typedef SIMD<code_type, 16 / sizeof(code_type)> mesg_type;
-#endif
+	typedef SIMD<code_type, 32> mesg_type;
 	static const int data_bits = 43040;
 	static const int crc_bits = data_bits + 32;
 	CODE::CRC<uint32_t> crc;
@@ -43,7 +39,7 @@ class Polar {
 			if ((frozen_bits[i / 32] >> (i % 32)) & 1 || k-- < crc_bits)
 				code[i] = code[j--];
 			else
-				code[i] = CODE::PolarHelper<code_type>::quant(9000);
+				code[i] = CODE::PolarHelper<code_type>::quant(32767);
 	}
 
 	void systematic() {
