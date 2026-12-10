@@ -95,7 +95,7 @@ class Decoder : public Interface {
 	CODE::OrderedStatisticsDecoder<255, 71, 2> osd;
 	Polar<code_type> polar;
 	cmplx temp[extended_length], freq[symbol_length], prev[carrier_count_max], cons[carrier_count_max];
-	float power[spectrum_width]{}, index[carrier_count_max]{}, phase[carrier_count_max]{};
+	float power[spectrum_width]{}, index[carrier_count_max]{}, phase[carrier_count_max]{}, weight[carrier_count_max]{};
 	code_type code[65536];
 	int8_t generator[255 * 71];
 	int8_t soft[pre_seq_len];
@@ -323,12 +323,23 @@ class Decoder : public Interface {
 		symbol_position += timing_shift;
 	}
 
+	// dividing by the tone of the symbol before amplifies its noise where it came out weak, so weigh each
+	// tone by its power, which curr * conj(prev) would do, normalized to keep the average precision
+	void weigh() {
+		float sum = 0;
+		for (int i = 0; i < carrier_count; ++i)
+			sum += weight[i] = norm(prev[i]);
+		for (int i = 0; i < carrier_count; ++i)
+			weight[i] = sum > 0 ? weight[i] * carrier_count / sum : 0;
+	}
+
 	void demodulate(const cmplx *buf) {
 		for (int i = 0; i < extended_length; ++i)
 			temp[i] = buf[symbol_position + i] * osc();
 		fwd(freq, temp);
 		for (int i = 0; i < carrier_count; ++i)
 			cons[i] = demod_or_erase(freq[bin(i + carrier_offset)], prev[i]);
+		weigh();
 		compensate();
 		demap();
 		++symbol_number;
@@ -354,7 +365,7 @@ class Decoder : public Interface {
 	void demap() {
 		float prec = precision();
 		for (int i = 0; i < carrier_count; ++i)
-			mod_soft(code + mod_bits * (symbol_number * carrier_count + i), cons[i], prec);
+			mod_soft(code + mod_bits * (symbol_number * carrier_count + i), cons[i], prec * weight[i]);
 	}
 
 	int preamble(const cmplx *buf) {
