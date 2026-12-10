@@ -6,11 +6,11 @@
 	<string name="channel_first">Pierwszy</string>
 	<string name="channel_second">Drugi</string>
 	<string name="channel_summation">Sumowanie</string>
-	<string name="channel_analytic">Analiza</string>
+	<string name="channel_analytic">Analityczny</string>
 	<string name="audio_source">Źródło dźwięku</string>
 	<string name="source_default">Domyślne</string>
 	<string name="source_microphone">Mikrofon</string>
-	<string name="source_camcorder">Kamera</string>
+	<string name="source_camcorder">Kamera wideo</string>
 	<string name="source_voice_recognition">Rozpoznawanie mowy</string>
 	<string name="source_unprocessed">Nieprzetworzone</string>
 	<string name="ultrasonic">Ultradźwięki</string>
@@ -56,13 +56,13 @@
 	</string-array>
 	<string name="heap_error">Za mało pamięci</string>
 	<string name="decoding_failed">Dekodowanie nie powiodło się</string>
-	<string name="payload_unknown">Nieznana zawartość</string>
+	<string name="payload_unknown">Nieznany ładunek danych</string>
 	<string name="chunk_unsupported">Nieobsługiwany format fragmentu</string>
 	<string name="chunk_duplicate">Odebrano zduplikowany fragment</string>
 	<string name="chunk_redundant">Odebrano nadmiarowy fragment</string>
 	<string name="chunk_corrupted">Uszkodzony fragment obrazu</string>
 	<string name="chunk_received">Odebrano fragment %1$d z %2$d</string>
-	<string name="image_received">Odebrano obraz z %1$d błędami bitowymi</string>
+	<string name="image_received">Odebrano obraz, przekłamane bity: %1$d</string>
 	<string name="creating_picture_directory_failed">Nie udało się utworzyć katalogu na obrazy.\nSprawdź uprawnienia.</string>
 	<string name="creating_picture_file_failed">Nie udało się utworzyć pliku obrazu.\nSprawdź uprawnienia.</string>
 	<string name="storing_picture_failed">Nie udało się zapisać obrazu</string>

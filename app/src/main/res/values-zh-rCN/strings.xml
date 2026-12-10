@@ -1,13 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Assempix</string>
     <string name="action_share">分享</string>
     <string name="sample_rate">采样率</string>
-    <string name="rate_8000">8000 Hz</string>
-    <string name="rate_16000">16000 Hz</string>
-    <string name="rate_32000">32000 Hz</string>
-    <string name="rate_44100">44100 Hz</string>
-    <string name="rate_48000">48000 Hz</string>
     <string name="channel_select">声道选择</string>
     <string name="channel_default">默认</string>
     <string name="channel_first">第一声道</string>
@@ -80,21 +74,4 @@
 Assempix 只使用一小段临时内存缓冲区，并持续用新的音频数据覆盖其中的旧数据。
 只有 COFDMTV 解码器生成的图像会被保存到设备的持久存储中。</string>
     <string name="about">关于 Assempix</string>
-    <string name="about_text">Assempix %1$s\n版权所有 2021 aicodix GmbH
-\n\n请阅读本页面底部的免责声明。
-\n\nAssempix 用于将 COFDMTV 编码的音频信号解码为图像，基于以下开源软件：
-\n\nOFDM 调制解调器解码器及规范：
-\nhttps://github.com/aicodix/modem
-\nBSD Zero Clause 许可证
-\n\n极化码列表与有序统计解码：
-\nhttps://github.com/aicodix/code
-\nBSD Zero Clause 许可证
-\n\n数字信号处理：
-\nhttps://github.com/aicodix/dsp
-\nBSD Zero Clause 许可证
-\n\n应用启动图标：
-\nhttps://github.com/google/material-design-icons
-\nApache 许可证 2.0
-\n\n免责声明：
-\n本软件按“原样”提供，作者不对本软件作出任何明示或暗示的保证，包括但不限于适销性和适用性的保证。在任何情况下，作者均不对因使用本软件、无法使用本软件、数据或利润损失，或因合同、侵权（包括过失）或其他原因而产生的任何特殊、直接、间接或后果性损害承担责任，无论该等损害是否与本软件的使用或性能有关。</string>
 </resources>
