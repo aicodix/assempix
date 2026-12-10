@@ -95,7 +95,7 @@ class Decoder : public Interface {
 	CODE::OrderedStatisticsDecoder<255, 71, 3> osd;
 	Polar<code_type> polar;
 	cmplx temp[extended_length], freq[symbol_length], prev[carrier_count_max], cons[carrier_count_max];
-	float power[spectrum_width]{}, index[carrier_count_max]{}, phase[carrier_count_max]{}, weight[carrier_count_max]{};
+	float power[spectrum_width]{}, index[carrier_count_max]{}, phase[carrier_count_max]{};
 	code_type code[65536];
 	int8_t generator[255 * 71];
 	int8_t soft[pre_seq_len];
@@ -110,6 +110,7 @@ class Decoder : public Interface {
 	int timing_shift = 0;
 	float timing_error = 0;
 	float timing_drift = 0;
+	float frame_scale = 0;
 	int cached_mode = 0;
 	int operation_mode = 0;
 	uint64_t cached_call = 0;
@@ -152,15 +153,6 @@ class Decoder : public Interface {
 	static void base37(int8_t *str, uint64_t val, int len) {
 		for (int i = len - 1; i >= 0; --i, val /= 37)
 			str[i] = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[val % 37];
-	}
-
-	static cmplx demod_or_erase(cmplx curr, cmplx prev) {
-		if (norm(prev) <= 0)
-			return 0;
-		cmplx cons = curr / prev;
-		if (norm(cons) > 4)
-			return 0;
-		return cons;
 	}
 
 	const cmplx *syncSeq() {
@@ -323,23 +315,26 @@ class Decoder : public Interface {
 		symbol_position += timing_shift;
 	}
 
-	// dividing by the tone of the symbol before amplifies its noise where it came out weak, so weigh each
-	// tone by its power, which curr * conj(prev) would do, normalized to keep the average precision
-	void weigh() {
-		float sum = 0;
+	// dividing by the tone of the symbol before amplifies its noise where it came out weak, so take
+	// curr * conj(prev), which weighs each tone by its power. One scale for the whole frame, from the
+	// power of the tones of the preamble, as normalizing each symbol by its own power undoes that
+	// weighting across the symbols of the long frames on fading channels
+	void demod() {
+		if (symbol_number == 0) {
+			float sum = 0;
+			for (int i = 0; i < carrier_count; ++i)
+				sum += norm(prev[i]);
+			frame_scale = sum > 0 ? carrier_count / sum : 0;
+		}
 		for (int i = 0; i < carrier_count; ++i)
-			sum += weight[i] = norm(prev[i]);
-		for (int i = 0; i < carrier_count; ++i)
-			weight[i] = sum > 0 ? weight[i] * carrier_count / sum : 0;
+			cons[i] = frame_scale * (freq[bin(i + carrier_offset)] * conj(prev[i]));
 	}
 
 	void demodulate(const cmplx *buf) {
 		for (int i = 0; i < extended_length; ++i)
 			temp[i] = buf[symbol_position + i] * osc();
 		fwd(freq, temp);
-		for (int i = 0; i < carrier_count; ++i)
-			cons[i] = demod_or_erase(freq[bin(i + carrier_offset)], prev[i]);
-		weigh();
+		demod();
 		compensate();
 		demap();
 		++symbol_number;
@@ -349,25 +344,11 @@ class Decoder : public Interface {
 			freq[i] /= symbol_length;
 	}
 
-	float precision() {
-		float sp = 0, np = 0;
-		for (int i = 0; i < carrier_count; ++i) {
-			code_type tmp[mod_bits_max];
-			mod_hard(tmp, cons[i]);
-			cmplx hard = mod_map(tmp);
-			cmplx error = cons[i] - hard;
-			sp += norm(hard);
-			np += norm(error);
-		}
-		return sp / np;
-	}
-
-	// more resolution after rounding, which int16_t holds without clipping even the strong tones on
-	// fading channels, quantize() caps the slope
+	// a fixed precision, as the product already carries the power of each tone, which maps the
+	// average tone to about 127 in QPSK and 69 in 8PSK, leaving int16_t room for the strong ones
 	void demap() {
-		float prec = precision();
 		for (int i = 0; i < carrier_count; ++i)
-			mod_soft(code + mod_bits * (symbol_number * carrier_count + i), cons[i], 300 * prec * weight[i]);
+			mod_soft(code + mod_bits * (symbol_number * carrier_count + i), cons[i], 90);
 	}
 
 	int preamble(const cmplx *buf) {
