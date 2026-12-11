@@ -1,0 +1,7 @@
+* New sync detection in the frequency domain
+* Option to receive ultrasonic transmissions
+* Header decodes at lower signal levels
+* Payload demodulated by multiplying with the tone before, with one scale for the whole frame: the constellation shows streaks instead of clouds, and up to 1.7x as many images decode near the noise floor in simulation
+* Timing tracked during the frame, robust to larger sample rate offsets
+* Polish translation, thanks to SP1IMJ
+* Chinese translation, thanks to BI9BZW
