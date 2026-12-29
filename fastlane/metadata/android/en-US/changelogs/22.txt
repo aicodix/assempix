@@ -1,0 +1,3 @@
+* Receives images in the new PHOTO format, also in chunks
+* PHOTO images are stored as PNG, so every gallery can show them, with the received bits inside: Shredpix can send those again without any generational loss
+* Fixed images in chunks being rejected as corrupted on 32-bit devices
