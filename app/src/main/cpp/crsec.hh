@@ -34,7 +34,7 @@ public:
 		return true;
 	}
 
-	long recover(uint8_t *payload, int size, int count) {
+	int64_t recover(uint8_t *payload, int size, int count) {
 		int copy = (size + count - 1) / count;
 		crc32.reset();
 		for (int i = 0, j = 0; i < count; ++i) {
