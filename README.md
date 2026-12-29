@@ -23,6 +23,11 @@ Following image formats are supported:
 * [PNG](https://en.wikipedia.org/wiki/Portable_Network_Graphics)
 * [WebP](https://en.wikipedia.org/wiki/WebP)
 * [AVIF](https://en.wikipedia.org/wiki/AVIF)
+* [PHOTO](https://github.com/xdsopl/photo)
 
 Width and height are limited to between ```16``` and ```1024```.
+
+Galleries can't show PHOTO pictures, so they are stored as PNG with the received bits in a private ```phTO``` chunk.
+Shredpix finds them there and sends the same bits again, so there is no generational loss.
+Editors that change the picture must drop the chunk, as its name marks it as unsafe to copy.
 

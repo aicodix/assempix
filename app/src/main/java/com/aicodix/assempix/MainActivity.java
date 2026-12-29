@@ -51,6 +51,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.aicodix.assempix.databinding.ActivityMainBinding;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -60,6 +61,8 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -85,6 +88,7 @@ public class MainActivity extends AppCompatActivity {
 	private ActivityMainBinding binding;
 	private Menu menu;
 	private Handler handler;
+	private final ExecutorService executor = Executors.newSingleThreadExecutor();
 	private final int spectrumWidth = 640, spectrumHeight = 64;
 	private final int spectrogramWidth = 640, spectrogramHeight = 64;
 	private final int constellationWidth = 64, constellationHeight = 64;
@@ -115,6 +119,8 @@ public class MainActivity extends AppCompatActivity {
 	private native void ultrasonicDecoder(boolean enabled);
 
 	private native void destroyDecoder();
+
+	private native int[] decodePhoto(byte[] data, int[] size);
 
 	private final AudioRecord.OnRecordPositionUpdateListener audioListener = new AudioRecord.OnRecordPositionUpdateListener() {
 		@Override
@@ -208,11 +214,11 @@ public class MainActivity extends AppCompatActivity {
 			stringMessage(getString(status));
 	}
 
-	private void storeImage(byte[] data, String mime, String suffix, Date date) {
+	private void storeImage(byte[] data, String mime, String suffix, Date date, String call) {
 		String name = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(date);
 		String title = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(date);
-		name += "_" + callTrim.replace(' ', '_') + suffix;
-		title += " " + callTrim;
+		name += "_" + call.replace(' ', '_') + suffix;
+		title += " " + call;
 		ContentValues values = new ContentValues();
 		File dir;
 		if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
@@ -273,6 +279,51 @@ public class MainActivity extends AppCompatActivity {
 		toast.show();
 	}
 
+	private void showImage(Bitmap bitmap, String type, byte[] data, String mime, String suffix, String call) {
+		statusMessage(R.string.image_received);
+		binding.image.setImageBitmap(bitmap);
+		Date date = new Date();
+		String hour = new SimpleDateFormat("HH:mm:ss", Locale.US).format(date);
+		setTitle(hour + " - " + call + " - " + type);
+		storeImage(data, mime, suffix, date, call);
+	}
+
+	// Galleries can't show PHOTO, so store the decoded picture as PNG and keep the received bits in it,
+	// for Shredpix to send them again without another generation of loss.
+	// Bitmap.compress() must not run on the main thread, so do the work on a worker thread
+	// and show the result on the main thread
+	private void receivePhoto(byte[] data) {
+		int width = ((data[3] & 255) << 8) + (data[2] & 255) + 1;
+		int height = ((data[5] & 255) << 8) + (data[4] & 255) + 1;
+		if (width < 16 || width > 1024 || height < 16 || height > 1024) {
+			statusMessage(R.string.payload_unknown);
+			return;
+		}
+		// the next transmission overwrites these
+		byte[] photo = data.clone();
+		String call = callTrim;
+		executor.execute(() -> {
+			int[] size = new int[2];
+			int[] pixels = decodePhoto(photo, size);
+			ByteArrayOutputStream stream = new ByteArrayOutputStream();
+			Bitmap bitmap = null;
+			if (pixels != null) {
+				bitmap = Bitmap.createBitmap(pixels, size[0], size[1], Bitmap.Config.ARGB_8888);
+				bitmap.setHasAlpha(false);
+				if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
+					bitmap = null;
+			}
+			byte[] png = bitmap != null ? PhotoChunk.embed(stream.toByteArray(), photo) : null;
+			Bitmap decoded = bitmap;
+			handler.post(() -> {
+				if (decoded != null)
+					showImage(decoded, "PHOTO", png, "image/png", ".png", call);
+				else
+					statusMessage(R.string.decoding_failed);
+			});
+		});
+	}
+
 	private void decodePayload() {
 		byte[] data = payload;
 		if (payload[0] == 'C' && payload[1] == 'R' && payload[2] == 'S') {
@@ -323,6 +374,10 @@ public class MainActivity extends AppCompatActivity {
 				return;
 			}
 		}
+		if (data.length > 6 && data[0] == 'B' && (data[1] == '5' || data[1] == '6')) {
+			receivePhoto(data);
+			return;
+		}
 		BitmapFactory.Options opt = new BitmapFactory.Options();
 		opt.inJustDecodeBounds = true;
 		BitmapFactory.decodeByteArray(data, 0, data.length, opt);
@@ -364,12 +419,7 @@ public class MainActivity extends AppCompatActivity {
 			statusMessage(R.string.decoding_failed);
 			return;
 		}
-		statusMessage(R.string.image_received);
-		binding.image.setImageBitmap(bitmap);
-		Date date = new Date();
-		String hour = new SimpleDateFormat("HH:mm:ss", Locale.US).format(date);
-		setTitle(hour + " - " + callTrim + " - " + type);
-		storeImage(data, opt.outMimeType, suffix, date);
+		showImage(bitmap, type, data, opt.outMimeType, suffix, callTrim);
 	}
 
 	private String getAudioSourceString(int audioSource) {
@@ -830,6 +880,7 @@ public class MainActivity extends AppCompatActivity {
 	@Override
 	protected void onDestroy() {
 		destroyDecoder();
+		executor.shutdown();
 		super.onDestroy();
 	}
 }
